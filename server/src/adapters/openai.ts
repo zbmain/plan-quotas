@@ -16,7 +16,7 @@ import {
 } from "./base.js";
 
 export class OpenAIAdapter implements Adapter {
-  /** Collect UTC-month organization costs with an admin key, or validate a project key. */
+  /** Read console credit grants or organization costs, or validate a project key. */
   async fetch(
     credentials: Credentials,
     authType: string,
@@ -62,6 +62,8 @@ export class OpenAIAdapter implements Adapter {
           used = number(grant?.used_amount),
           starts = number(grant?.effective_at),
           expires = number(grant?.expires_at);
+        // The console can report an active grant without an expiration date.
+        const expiresAt = timestamp(expires);
         if (
           !grant ||
           typeof grant.id !== "string" ||
@@ -70,16 +72,15 @@ export class OpenAIAdapter implements Adapter {
           used === null ||
           used < 0 ||
           starts === null ||
-          expires === null ||
           !timestamp(starts) ||
-          !timestamp(expires)
+          (grant.expires_at !== null && expiresAt === null)
         )
           throw new AdapterError("invalid_response");
         if (
           grant.is_scheduled === true ||
           grant.is_held_for_prepaid_transition === true ||
           starts * 1000 > Date.now() ||
-          expires * 1000 <= Date.now()
+          (expires !== null && expires * 1000 <= Date.now())
         )
           continue;
         const id = createHash("sha256")
@@ -97,7 +98,7 @@ export class OpenAIAdapter implements Adapter {
             limit: amount,
             remaining: amount - used,
             used_percent: (used / amount) * 100,
-            resets_at: timestamp(expires),
+            resets_at: expiresAt,
           }),
         );
       }

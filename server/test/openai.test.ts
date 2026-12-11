@@ -54,6 +54,13 @@ describe("OpenAI adapter", () => {
               expires_at: 1710000000,
               is_scheduled: false,
             },
+            {
+              id: "without-expiration",
+              grant_amount: 8,
+              used_amount: 2,
+              effective_at: 1794099587,
+              expires_at: null,
+            },
           ],
         },
       });
@@ -63,7 +70,7 @@ describe("OpenAI adapter", () => {
       "oauth",
       client,
     );
-    expect(result.metrics).toHaveLength(2);
+    expect(result.metrics).toHaveLength(3);
     expect(result.metrics[0]).toMatchObject({
       kind: "balance",
       remaining: 71.5,
@@ -75,6 +82,13 @@ describe("OpenAI adapter", () => {
       remaining: 71.5,
     });
     expect(result.metrics[1].resets_at).toBeTruthy();
+    expect(result.metrics[2]).toMatchObject({
+      kind: "quota",
+      used: 2,
+      limit: 8,
+      remaining: 6,
+      resets_at: null,
+    });
   });
   it("sums paginated organization costs using the admin key", async () => {
     const client: Fetcher = async (url, init) => {

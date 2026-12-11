@@ -82,6 +82,74 @@ describe("quota cards", () => {
       ).value,
     ).toBe("暂无数据");
   });
+  it("hides expired OpenAI grants from cards and history choices", () => {
+    const now = Date.now();
+    const hour = 60 * 60 * 1000;
+    const metrics: Metric[] = [
+      {
+        id: "openai-grant-expired",
+        label: "已过期额度包",
+        kind: "quota",
+        resets_at: new Date(now - hour).toISOString(),
+      },
+      {
+        id: "openai-grant-active",
+        label: "有效额度包",
+        kind: "quota",
+        resets_at: new Date(now + hour).toISOString(),
+      },
+      {
+        id: "openai-grant-undated",
+        label: "无到期时间的额度包",
+        kind: "quota",
+        resets_at: null,
+      },
+      {
+        id: "openai-credit-balance",
+        label: "API 可用额度",
+        kind: "balance",
+        currency: "USD",
+        remaining: 3,
+      },
+    ];
+    const history: History = {
+      account_id: "openai-account",
+      range: "24h",
+      points: [
+        {
+          timestamp: new Date(now - 2 * hour).toISOString(),
+          gap: false,
+          reset: false,
+          metrics,
+        },
+      ],
+    };
+    const html = renderToStaticMarkup(
+      <AccountCard
+        account={{
+          id: history.account_id,
+          provider: "openai",
+          alias: "OpenAI",
+          enabled: false,
+          status: "disabled",
+          data: { metrics },
+        }}
+        metrics={metrics}
+        index={0}
+        displayMode="used"
+        expanded
+        onExpand={() => undefined}
+        history={history}
+        range={history.range}
+        onRange={() => undefined}
+      />,
+    );
+    expect(html).toContain("选择历史指标");
+    expect(html).toContain("有效额度包");
+    expect(html).toContain("无到期时间的额度包");
+    expect(html).toContain("API 可用额度");
+    expect(html).not.toContain("已过期额度包");
+  });
   it.each([
     "minimax",
     "glm",

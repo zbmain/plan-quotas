@@ -1,12 +1,22 @@
 import type { Metric } from "./types";
 
-/** Hide legacy GLM tool breakdown counters while keeping its aggregate MCP pool. */
+/** Hide expired OpenAI grants and legacy GLM tool breakdowns from the dashboard. */
 export function filterProviderMetrics(
   metrics: Metric[],
   provider: string,
 ): Metric[] {
-  if (provider !== "glm") return metrics;
-  return metrics.filter((metric) => !metric.id.startsWith("glm-mcp-"));
+  if (provider === "glm")
+    return metrics.filter((metric) => !metric.id.startsWith("glm-mcp-"));
+  if (provider === "openai") {
+    const now = Date.now();
+    return metrics.filter((metric) => {
+      if (!metric.id.startsWith("openai-grant-") || !metric.resets_at)
+        return true;
+      const expiresAt = Date.parse(metric.resets_at);
+      return !Number.isFinite(expiresAt) || expiresAt > now;
+    });
+  }
+  return metrics;
 }
 
 /** Normalize provider window spelling for comparison without altering stored data. */

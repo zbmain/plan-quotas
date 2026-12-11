@@ -1,5 +1,9 @@
 import type { Account, Metric } from "./types";
-import { kimiDisplayMetric, metricGroup } from "./metric-display";
+import {
+  filterProviderMetrics,
+  kimiDisplayMetric,
+  metricGroup,
+} from "./metric-display";
 import { quotaReading, usedQuotaPercent } from "./quota-mode";
 
 /** Require fresh, successful data and positive remaining allowance in every reported model window. */
@@ -9,7 +13,10 @@ export function accountIsAvailable(
 ): boolean {
   if (!account.enabled || account.status !== "ok" || account.stale)
     return false;
-  const reported = metrics ?? account.data?.metrics ?? [];
+  const reported = filterProviderMetrics(
+    metrics ?? account.data?.metrics ?? [],
+    account.provider,
+  );
   const windows = reported
     .map((metric) => kimiDisplayMetric(metric, account.provider))
     .filter((metric) => metricGroup(metric) === "periodic");
