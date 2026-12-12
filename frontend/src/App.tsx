@@ -20,6 +20,8 @@ import {
   CircleHelp,
   Clock3,
   Command,
+  Eye,
+  EyeOff,
   Gauge,
   KeyRound,
   LoaderCircle,
@@ -390,6 +392,11 @@ function App() {
         api<PublicSettings>("/api/public/settings"),
       ]);
       setDashboard(data);
+      setSelectedProvider((provider) =>
+        data.accounts.some((account) => account.provider === provider)
+          ? provider
+          : "all",
+      );
       void checkDashboard(data);
       setPageTitle(settings.page_title);
       setLoadError("");
@@ -1465,6 +1472,9 @@ function Admin({
   const [refreshingAccounts, setRefreshingAccounts] = useState<
     Record<string, boolean>
   >({});
+  const [savingVisibility, setSavingVisibility] = useState<
+    Record<string, boolean>
+  >({});
   const activeRefreshes = useRef(new Set<string>());
   const [providers, setProviders] = useState<Provider[]>([]);
   const [interval, setIntervalValue] = useState(1);
@@ -1666,6 +1676,22 @@ function Admin({
       await loadAdmin(csrf);
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "更新失败");
+    }
+  };
+  /** Save dashboard visibility independently of the account's collection settings. */
+  const toggleAccountVisibility = async (account: Account) => {
+    const visible = account.visible === false;
+    setSavingVisibility((old) => ({ ...old, [account.id]: true }));
+    try {
+      await adminApi(`/api/admin/accounts/${account.id}`, "PATCH", { visible });
+      setAccounts((old) =>
+        old.map((row) => (row.id === account.id ? { ...row, visible } : row)),
+      );
+      setNotice(visible ? "已在用量面板显示该账号" : "已将该账号设为不可见");
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "更新可见性失败");
+    } finally {
+      setSavingVisibility((old) => ({ ...old, [account.id]: false }));
     }
   };
   const reorder = async (a: Account, delta: number) => {
@@ -1878,6 +1904,12 @@ function Admin({
                           ? "凭据已配置 · ••••••"
                           : "凭据待配置"}
                       </span>
+                      {a.visible === false && (
+                        <>
+                          <i />
+                          <span>不可见</span>
+                        </>
+                      )}
                     </span>
                   </div>
                   <span
@@ -1927,6 +1959,24 @@ function Admin({
                       onClick={() => openEdit(a)}
                     >
                       <Settings2 size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      title={
+                        a.visible === false
+                          ? "在用量面板显示"
+                          : "在用量面板隐藏"
+                      }
+                      aria-label={`在用量面板显示${a.alias}`}
+                      aria-pressed={a.visible !== false}
+                      disabled={savingVisibility[a.id]}
+                      onClick={() => void toggleAccountVisibility(a)}
+                    >
+                      {a.visible === false ? (
+                        <EyeOff size={14} />
+                      ) : (
+                        <Eye size={14} />
+                      )}
                     </button>
                     <button
                       title={a.enabled ? "禁用" : "启用"}

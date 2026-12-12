@@ -95,6 +95,7 @@ export const StoredAccountSchema = z.object({
   alias: z.string().min(1).max(80),
   auth_type: AuthTypeSchema,
   enabled: z.boolean().default(true),
+  visible: z.boolean().default(true),
   search_enabled: z.boolean().default(false),
   order: z.number().int().default(0),
   created_at: z.string(),
@@ -133,6 +134,7 @@ export type Account = {
   provider: string;
   alias: string;
   enabled: boolean;
+  visible?: boolean;
   status?: string;
   stale?: boolean;
   data?: Usage | null;

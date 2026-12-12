@@ -298,6 +298,96 @@ it("retains account metadata and masks credentials across CRUD, cached quotas an
   expect((await request("GET", "/info")).json().accounts).toEqual([]);
   expect(app.quota.store.getCredentials(created.id)).toEqual({});
 });
+it("keeps hidden accounts manageable while excluding them from dashboard counts and history", async () => {
+  const { app, request, login, add, data } = await fresh();
+  const headers = await login();
+  const shown = await add(headers, { alias: "公开账号" });
+  const hidden = await add(headers, { alias: "隐藏账号" });
+  const failed = await add(headers, {
+    alias: "隐藏的失败账号",
+    visible: false,
+  });
+  const route = `/api/admin/accounts/${hidden.id}`;
+  const history = `/api/public/accounts/${hidden.id}/history?range=24h`;
+  const stamp = now();
+  expect(shown.visible).toBe(true);
+
+  app.quota.store.saveSnapshot(
+    SnapshotSchema.parse({
+      account_id: hidden.id,
+      status: "ok",
+      last_success_at: stamp,
+      data: result(5),
+    }),
+  );
+  app.quota.store.saveSnapshot(
+    SnapshotSchema.parse({ account_id: failed.id, status: "error" }),
+  );
+  expect(
+    (await request("GET", "/api/public/dashboard")).json().summary,
+  ).toMatchObject({
+    total: 2,
+    healthy: 1,
+    low: 1,
+    errors: 0,
+    updated_at: stamp,
+  });
+
+  const hide = await request("PATCH", route, { visible: false }, headers);
+  expect(hide.statusCode).toBe(200);
+  expect(hide.json()).toMatchObject({ visible: false, enabled: true });
+  const dashboard = (await request("GET", "/api/public/dashboard")).json();
+  expect(dashboard.accounts.map((row: { id: string }) => row.id)).toEqual([
+    shown.id,
+  ]);
+  expect(dashboard.list.map((row: { id: string }) => row.id)).toEqual([
+    shown.id,
+  ]);
+  expect(dashboard.summary).toEqual({
+    total: 1,
+    healthy: 0,
+    low: 0,
+    errors: 0,
+    updated_at: null,
+  });
+  expect((await request("GET", history)).statusCode).toBe(404);
+  expect((await request("GET", "/info")).json().accountCount).toBe(3);
+  const managed = await request(
+    "GET",
+    "/api/admin/accounts",
+    undefined,
+    headers,
+  );
+  expect(managed.json()).toMatchObject([
+    { id: shown.id, visible: true },
+    {
+      id: hidden.id,
+      visible: false,
+      enabled: true,
+      credential_configured: true,
+    },
+    { id: failed.id, visible: false },
+  ]);
+  const persisted = JSON.parse(
+    fs.readFileSync(path.join(data, "config.json"), "utf8"),
+  );
+  expect(persisted.accounts).toContainEqual(
+    expect.objectContaining({
+      id: hidden.id,
+      visible: false,
+    }),
+  );
+
+  const show = await request("PATCH", route, { visible: true }, headers);
+  expect(show.statusCode).toBe(200);
+  expect((await request("GET", history)).statusCode).toBe(200);
+  const restored = (await request("GET", "/api/public/dashboard")).json();
+  expect(restored.accounts).toMatchObject([
+    { id: shown.id },
+    { id: hidden.id },
+  ]);
+  expect(restored.summary).toMatchObject({ total: 2, healthy: 1, low: 1 });
+});
 it("preserves account order and switches on edits, changing order only when explicitly requested", async () => {
   const { request, login, add } = await fresh();
   const headers = await login();

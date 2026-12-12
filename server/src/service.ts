@@ -157,9 +157,13 @@ export class QuotaService {
         this.publicAccount(account, this.store.getSnapshot(account.id), true),
       );
   }
-  /** Build the unchanged internal dashboard payload used by the existing React interface. */
+  /** Build the dashboard and its statistics from accounts configured to appear there. */
   dashboard(): any {
-    const accounts = this.getUsage(),
+    const accounts = this.ordered()
+        .filter((account) => account.visible)
+        .map((account) =>
+          this.publicAccount(account, this.store.getSnapshot(account.id), true),
+        ),
       active = accounts.filter((row) => row.enabled),
       healthy = active.filter((row) => row.status === "ok" && !row.stale);
     const times = accounts

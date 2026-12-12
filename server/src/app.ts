@@ -48,6 +48,7 @@ const accountFields = {
   auth_type: AuthTypeSchema,
   credentials: credentialSchema,
   enabled: z.boolean().default(true),
+  visible: z.boolean().default(true),
   search_enabled: z.boolean().default(false),
   order: z.number().int().min(-100000).max(100000).optional(),
 };
@@ -57,6 +58,7 @@ const patchSchema = z.strictObject({
   auth_type: AuthTypeSchema.nullable().optional(),
   credentials: credentialSchema.nullable().optional(),
   enabled: z.boolean().nullable().optional(),
+  visible: z.boolean().optional(),
   search_enabled: z.boolean().nullable().optional(),
   order: z.number().int().min(-100000).max(100000).nullable().optional(),
 });
@@ -330,7 +332,7 @@ export function createApp(options: Options = {}) {
     app.get(url, async () => service.queryQuotas());
   app.get("/api/public/accounts/:account_id/history", async (request) => {
     const id = accountId(request);
-    find(id);
+    if (!find(id).visible) throw new HttpError(404, "账号不存在");
     const range = z
       .enum(["24h", "7d", "30d"])
       .parse((request.query as any).range ?? "24h");
