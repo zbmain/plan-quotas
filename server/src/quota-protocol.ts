@@ -23,7 +23,7 @@ const statuses: Record<string, string> = {
   error: "采集失败，以下保留上次成功结果。",
 };
 const generic =
-  /^(?:(?:glm|kimi)\s+)?(?:coding\s+plan|quota|额度|套餐(?:额度)?|5\s*小时(?:用量|限额)?|7\s*天(?:用量|限额)?|周额度|weekly quota|session quota|短周期|长周期)$/i;
+  /^(?:(?:glm|kimi)\s+)?(?:coding\s+plan|quota|额度|套餐(?:额度)?|5\s*小时(?:用量|限额)?|7\s*天(?:用量|限额)?|周额度|weekly quota|session quota|短周期|长周期|月周期|月度额度)$/i;
 /** Keep genuinely numeric finite values only; a boolean must not become a quota count. */
 function numeric(value: any): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -86,7 +86,7 @@ export function quotaItem(raw: any, group: string): QuotaItem {
   if (group === "token" && generic.test(name.trim()))
     name =
       (
-        { "5h": "短周期", week: "长周期", month: "月度额度" } as Record<
+        { "5h": "短周期", week: "长周期", month: "月周期" } as Record<
           string,
           string
         >

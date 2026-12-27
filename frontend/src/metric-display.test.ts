@@ -163,7 +163,7 @@ describe("Chinese quota labels", () => {
     expect(limits.map(metricDisplayLabel)).toEqual([
       "短周期",
       "长周期",
-      "月度额度",
+      "月周期",
       "套餐额度",
     ]);
     expect(limits.map((metric) => metricWindowLabel(metric.window))).toEqual([
@@ -246,6 +246,27 @@ describe("Chinese quota labels", () => {
     expect(metrics[0].window).toBe("套餐周期");
     expect(metrics[1].window).toBe("300 TIME_UNIT_MINUTE");
     expect(kimiDisplayMetric(metrics[0], "glm")).toBe(metrics[0]);
+  });
+
+  it("shows Kimi's monthly pool as its own cycle", () => {
+    const metric: Metric = {
+      id: "limit_month_total",
+      label: "月周期",
+      kind: "quota",
+      unit: "%",
+      used: 57.61,
+      limit: 100,
+      remaining: 42.39,
+      used_percent: 57.61,
+      window: "month",
+    };
+    const display = kimiDisplayMetric(metric, "kimi");
+    expect(display.label).toBe("月周期");
+    expect(display.window).toBe("month");
+    expect(display.used).toBeCloseTo(57.61);
+    expect(display.unit).toBe("%");
+    expect(metricDisplayLabel(display)).toBe("月周期");
+    expect(metricWindowLabel(display.window)).toBe("month");
   });
 
   it("uses only measured or safely derived Kimi percentages and preserves zero and unknown", () => {
@@ -355,7 +376,7 @@ describe("Chinese quota labels", () => {
         kind: "quota",
         window: "1mo",
       }),
-    ).toBe("月度额度");
+    ).toBe("月周期");
     expect(metricWindowLabel("1d")).toBe("1 天");
     expect(metricWindowLabel("1h")).toBe("1 小时");
     expect(metricWindowLabel("30m")).toBe("30 分钟");

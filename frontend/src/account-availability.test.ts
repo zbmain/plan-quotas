@@ -143,6 +143,34 @@ describe("account availability", () => {
       ]),
     ).toBe(true);
   });
+  it("uses the same most recent OpenAI grant as the card when judging availability", () => {
+    const openai = { ...account, provider: "openai" };
+    const newer = {
+      id: "openai-grant-newer",
+      label: "额度包（2026-11-30 起）",
+      kind: "quota" as const,
+      unit: "%",
+      used_percent: 100,
+      starts_at: "2026-11-30T00:00:00Z",
+    };
+    const older = {
+      ...newer,
+      id: "openai-grant-older",
+      label: "额度包（2026-11-08 起）",
+      used_percent: 40,
+      starts_at: "2026-11-08T00:00:00Z",
+    };
+    // 最近开始的额度包已耗尽，即使更早的额度包还有余量，也不可用。
+    expect(accountIsAvailable(openai, [newer, older])).toBe(false);
+    expect(accountIsAvailable(openai, [older, newer])).toBe(false);
+    // 最近开始的额度包还有余量时，更早的额度包耗尽也不影响判断。
+    expect(
+      accountIsAvailable(openai, [
+        { ...newer, used_percent: 40 },
+        { ...older, used_percent: 100 },
+      ]),
+    ).toBe(true);
+  });
   it("does not classify paused, stale, failed, or uncollected accounts as available", () => {
     for (const state of [
       { enabled: false },

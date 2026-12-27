@@ -39,6 +39,8 @@ function viewMetric(raw: any, provider: string): any {
   const item: any = Object.fromEntries(
     fields.map((key) => [key, raw[key] ?? null]),
   );
+  // 仅 OpenAI 额度包携带起始时间，其余指标保持既有投影字段不变。
+  if (raw.starts_at != null) item.starts_at = raw.starts_at;
   item.window = quotaWindow(item.window);
   item.remaining_percent =
     item.unit === "%" && item.remaining !== null

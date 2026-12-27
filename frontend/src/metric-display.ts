@@ -1,22 +1,59 @@
 import type { Metric } from "./types";
 
-/** Hide expired OpenAI grants and legacy GLM tool breakdowns from the dashboard. */
+/** 识别 OpenAI 的额度包行，它们的额度彼此独立而非相加。 */
+function isGrantRow(metric: Metric): boolean {
+  return metric.id.startsWith("openai-grant-");
+}
+/** 识别供应商只声明"共享套餐额度"的联网搜索行，它没有独立用量可展示。 */
+function isSharedSearchRow(metric: Metric): boolean {
+  return metric.id.startsWith("minimax-web-search-");
+}
+/** 隐藏过期 OpenAI 额度包、旧版 GLM 工具明细和 MiniMax 共享套餐的联网搜索说明。 */
 export function filterProviderMetrics(
   metrics: Metric[],
   provider: string,
 ): Metric[] {
   if (provider === "glm")
     return metrics.filter((metric) => !metric.id.startsWith("glm-mcp-"));
+  if (provider === "minimax")
+    return metrics.filter((metric) => !isSharedSearchRow(metric));
   if (provider === "openai") {
     const now = Date.now();
     return metrics.filter((metric) => {
-      if (!metric.id.startsWith("openai-grant-") || !metric.resets_at)
-        return true;
+      if (!isGrantRow(metric) || !metric.resets_at) return true;
       const expiresAt = Date.parse(metric.resets_at);
       return !Number.isFinite(expiresAt) || expiresAt > now;
     });
   }
   return metrics;
+}
+
+/** 取额度包的起始时间，旧快照缺少 starts_at 时回退到标签中的“YYYY-MM-DD 起”。 */
+function grantStartedAt(metric: Metric): number | null {
+  const explicit = metric.starts_at ? Date.parse(metric.starts_at) : NaN;
+  if (Number.isFinite(explicit)) return explicit;
+  const fromLabel = metric.label.match(/（(\d{4}-\d{2}-\d{2})\s*起）/);
+  const parsed = fromLabel ? Date.parse(fromLabel[1]) : NaN;
+  return Number.isFinite(parsed) ? parsed : null;
+}
+/** 额度包各自独立且卡片上重复占位，只保留最近开始的一个额度包。 */
+export function keepLastGrant(metrics: Metric[]): Metric[] {
+  const grants = metrics.filter(isGrantRow);
+  if (grants.length < 2) return metrics;
+  // 上游按新到旧返回额度包，列表末尾反而是最旧的一个，因此按起始时间判断。
+  let latest = grants[0];
+  let latestStarted = grantStartedAt(latest);
+  for (const grant of grants.slice(1)) {
+    const started = grantStartedAt(grant);
+    if (started == null) continue;
+    if (latestStarted == null || started > latestStarted) {
+      latest = grant;
+      latestStarted = started;
+    }
+  }
+  return metrics.filter(
+    (metric) => !isGrantRow(metric) || metric.id === latest.id,
+  );
 }
 
 /** Normalize provider window spelling for comparison without altering stored data. */
@@ -85,7 +122,7 @@ function isMonthlyWindow(window?: string | null): boolean {
 }
 
 /** Parse a Kimi window in either its current duration format or a legacy label. */
-function kimiWindowKind(metric: Metric): "short" | "long" | null {
+function kimiWindowKind(metric: Metric): "short" | "long" | "month" | null {
   const key = normalizedWindow(metric.window).replace(/\s/g, "");
   if (isShortWindow(metric.window) || key === "300timeunitminute")
     return "short";
@@ -95,6 +132,7 @@ function kimiWindowKind(metric: Metric): "short" | "long" | null {
     (metric.id === "coding" && key === "套餐周期")
   )
     return "long";
+  if (isMonthlyWindow(metric.window)) return "month";
   return null;
 }
 
@@ -122,8 +160,9 @@ export function kimiDisplayMetric(metric: Metric, provider: string): Metric {
 
   return {
     ...metric,
-    label: cycle === "short" ? "短周期" : "长周期",
-    window: cycle === "short" ? "5h" : "7d",
+    label:
+      cycle === "short" ? "短周期" : cycle === "long" ? "长周期" : "月周期",
+    window: cycle === "short" ? "5h" : cycle === "long" ? "7d" : "month",
     unit: "%",
     used: usedPercent,
     limit: usedPercent == null ? null : 100,
@@ -207,7 +246,7 @@ export function metricDisplayLabel(metric: Metric): string {
 
   const genericQuota =
     /^(?:glm\s+)?(?:coding\s+plan|quota|额度|套餐(?:额度)?)$/i.test(source);
-  if (genericQuota && isMonthlyWindow(metric.window)) return "月度额度";
+  if (genericQuota && isMonthlyWindow(metric.window)) return "月周期";
 
   const key = source
     .toLocaleLowerCase("en-US")
@@ -225,7 +264,8 @@ export function metricDisplayLabel(metric: Metric): string {
     "5 小时": "短周期",
     "7 天": "长周期",
     每周: "长周期",
-    每月: "月度额度",
+    每月: "月周期",
+    月度额度: "月周期",
     "cursor models": "Cursor 模型额度",
     "other models": "其他模型额度",
     主要额度: "主要额度",

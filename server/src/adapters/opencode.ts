@@ -17,7 +17,7 @@ import {
 const windows = [
   ["rolling", "fiveHour", "短周期", "5h"],
   ["weekly", "week", "长周期", "week"],
-  ["monthly", "month", "月度额度", "month"],
+  ["monthly", "month", "月周期", "month"],
 ];
 
 /** Reject malformed or negative counts while keeping a missing quota unknown. */

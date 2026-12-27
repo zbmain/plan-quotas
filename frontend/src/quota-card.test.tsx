@@ -94,13 +94,13 @@ describe("quota cards", () => {
       },
       {
         id: "openai-grant-active",
-        label: "有效额度包",
+        label: "额度包（2026-11-30 起）",
         kind: "quota",
         resets_at: new Date(now + hour).toISOString(),
       },
       {
         id: "openai-grant-undated",
-        label: "无到期时间的额度包",
+        label: "额度包（2026-11-08 起）",
         kind: "quota",
         resets_at: null,
       },
@@ -145,10 +145,57 @@ describe("quota cards", () => {
       />,
     );
     expect(html).toContain("选择历史指标");
-    expect(html).toContain("有效额度包");
-    expect(html).toContain("无到期时间的额度包");
+    expect(html).toContain("额度包（2026-11-30 起）");
+    expect(html).not.toContain("额度包（2026-11-08 起）");
     expect(html).toContain("API 可用额度");
     expect(html).not.toContain("已过期额度包");
+  });
+  it("shows only the most recently started OpenAI grant on the card", () => {
+    const metrics: Metric[] = [
+      {
+        id: "openai-grant-newer",
+        label: "额度包（2026-11-30 起）",
+        kind: "quota",
+        unit: "USD",
+        currency: "USD",
+        used: 100,
+        limit: 100,
+        remaining: 0,
+        used_percent: 100,
+        resets_at: "2026-12-30T08:06:18Z",
+      },
+      {
+        id: "openai-grant-older",
+        label: "额度包（2026-11-08 起）",
+        kind: "quota",
+        unit: "USD",
+        currency: "USD",
+        used: 72,
+        limit: 72,
+        remaining: 0,
+        used_percent: 100,
+        resets_at: null,
+      },
+    ];
+    // 两种顺序都应选中最近开始的那个额度包，而不是列表末尾。
+    for (const ordered of [metrics, [...metrics].reverse()])
+      for (const withStarts of [false, true]) {
+        const input = ordered.map((metric) =>
+          withStarts
+            ? {
+                ...metric,
+                starts_at: metric.label.includes("11-30")
+                  ? "2026-11-30T00:00:00Z"
+                  : "2026-11-08T00:00:00Z",
+              }
+            : metric,
+        );
+        const html = renderToStaticMarkup(
+          <AccountMetrics metrics={input} provider="openai" />,
+        );
+        expect(html).toContain("额度包（2026-11-30 起）");
+        expect(html).not.toContain("额度包（2026-11-08 起）");
+      }
   });
   it.each([
     "minimax",
@@ -563,7 +610,7 @@ describe("quota cards", () => {
     expect(html).not.toContain("联网搜索调用次数");
     expect(html).not.toContain("选择历史指标");
   });
-  it("shows one MiniMax shared search row with no invented remainder or progress in either mode", () => {
+  it("hides the MiniMax shared search row because it has no independent allowance", () => {
     const metrics: Metric[] = ["5h", "week"].map((window) => ({
       id: `minimax-web-search-${window}`,
       label: "联网搜索",
@@ -584,10 +631,8 @@ describe("quota cards", () => {
           displayMode={displayMode}
         />,
       );
-      expect(html.match(/共享套餐额度，独立用量暂无数据/g)).toHaveLength(1);
-      expect(html).toContain("5h / week");
-      expect(html).not.toContain("自定义周期");
-      expect(html).not.toContain('role="progressbar"');
+      expect(html).not.toContain("联网搜索");
+      expect(html).not.toContain("共享套餐额度，独立用量暂无数据");
       expect(html).not.toContain("剩余 0 次");
     }
   });
@@ -596,7 +641,7 @@ describe("quota cards", () => {
     const metrics: Metric[] = [
       { id: "opencode-rolling", label: "短周期", window: "5h", used: 0.5 },
       { id: "opencode-weekly", label: "长周期", window: "week", used: 25 },
-      { id: "opencode-monthly", label: "月度额度", window: "month", used: 90 },
+      { id: "opencode-monthly", label: "月周期", window: "month", used: 90 },
     ].map((metric) => ({
       ...metric,
       kind: "quota" as const,
@@ -624,7 +669,7 @@ describe("quota cards", () => {
         displayMode="remaining"
       />,
     );
-    for (const label of ["短周期", "长周期", "月度额度", "账户余额"]) {
+    for (const label of ["短周期", "长周期", "月周期", "账户余额"]) {
       expect(used).toContain(label);
     }
     for (const window of ["5h", "week", "month"]) {
@@ -789,6 +834,51 @@ describe("quota cards", () => {
     expect(remaining).toContain('class="metric-value">98%');
     expect(remaining).toContain('aria-valuetext="剩余 88%"');
     expect(html).not.toContain("12 次");
+  });
+
+  it("shows Kimi's monthly pool as its own card after the short and long cycles", () => {
+    const metrics: Metric[] = [
+      {
+        id: "limit_0",
+        label: "5 小时用量",
+        kind: "quota",
+        unit: "%",
+        used: 0,
+        limit: 100,
+        remaining: 100,
+        used_percent: 0,
+        window: "5h",
+      },
+      {
+        id: "coding",
+        label: "7 天用量",
+        kind: "quota",
+        unit: "quota",
+        used: 2,
+        limit: 100,
+        remaining: 98,
+        used_percent: 2,
+        window: "7d",
+      },
+      {
+        id: "limit_month_total",
+        label: "月周期",
+        kind: "quota",
+        unit: "%",
+        used: 57.61,
+        limit: 100,
+        remaining: 42.39,
+        used_percent: 57.61,
+        window: "month",
+      },
+    ];
+    const html = renderToStaticMarkup(
+      <AccountMetrics metrics={metrics} provider="kimi" />,
+    );
+    expect(html.indexOf("短周期")).toBeLessThan(html.indexOf("长周期"));
+    expect(html.indexOf("长周期")).toBeLessThan(html.indexOf("月周期"));
+    expect(html).toContain(">month<");
+    expect(html).toContain('class="metric-value">58%');
   });
 
   it("defaults every provider to used and switches the primary reading and progress together", () => {

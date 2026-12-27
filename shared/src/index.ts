@@ -54,6 +54,7 @@ export const MetricSchema = z.object({
   used_percent: numeric,
   window: text,
   resets_at: text,
+  starts_at: z.string().nullable().optional(),
   currency: text,
 });
 export type StoredMetric = z.infer<typeof MetricSchema>;
@@ -68,6 +69,7 @@ export type Metric = {
   used_percent?: number | null;
   window?: string | null;
   resets_at?: string | null;
+  starts_at?: string | null;
   currency?: string | null;
   remaining_percent?: number | null;
   quota_scope?: "independent" | "shared_pool" | "shared" | "unknown";

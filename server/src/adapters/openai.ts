@@ -99,6 +99,7 @@ export class OpenAIAdapter implements Adapter {
             remaining: amount - used,
             used_percent: (used / amount) * 100,
             resets_at: expiresAt,
+            starts_at: timestamp(starts),
           }),
         );
       }

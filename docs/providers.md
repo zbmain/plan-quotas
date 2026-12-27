@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | MiniMax | Coding Plan API Key；可选控制台 Cookie | 套餐窗口额度、剩余比例、重置时间 | 通过 | API Key 用量查询与搜索已验证；Cookie 尚未验证 |
 | GLM | Coding Plan API Key | 短周期 5h 与长周期 week 额度；额度接口返回时仅显示 MCP 调用总额；可选启用联网搜索 | 通过 | API Key 用量查询与搜索已验证 |
-| Kimi | API Key 或控制台 Cookie／JWT | 短周期 5h 与长周期 week 用量、已用比例、各自重置时间 | 通过 | API Key 计数型响应查询已验证；Cookie／JWT 尚未验证 |
+| Kimi | API Key 或控制台 Cookie／JWT | 短周期 5h、长周期 week 与月周期 month 用量、已用比例、各自重置时间 | 通过 | API Key 计数型与比例型响应查询已验证；Cookie／JWT 尚未验证 |
 | DeepSeek | API Key | 账户余额、赠送余额、充值余额及币种 | 通过 | 尚未实测 |
 | 火山引擎 | Access Key ID 与 Secret Access Key | Coding Plan 用量、额度及周期 | 通过 | 尚未实测 |
 | 阿里云百炼 | 控制台 Cookie／会话凭据 | Coding Plan 用量、额度及周期 | 通过 | 尚未实测 |
@@ -16,19 +16,19 @@
 | Codex | 用户导入的 OAuth 凭据 | 订阅窗口剩余额度和重置时间 | 通过 | 尚未实测 |
 | Claude | OAuth 凭据或会话 Cookie | 会话、周额度及接口提供的专项窗口 | 通过 | 尚未实测 |
 | Cursor | 控制台 Cookie／会话凭据 | 套餐消费、额外消费、账单周期 | 通过 | 尚未实测 |
-| OpenCode | Go API Key；Console Cookie＋工作空间 ID | Go 订阅的短周期 5h、长周期 week、月度 month；Cookie 方式另可读取预付费 USD 余额 | 通过 | 尚未使用真实凭据核验 |
+| OpenCode | Go API Key；Console Cookie＋工作空间 ID | Go 订阅的短周期 5h、长周期 week、月周期 month；Cookie 方式另可读取预付费 USD 余额 | 通过 | 尚未使用真实凭据核验 |
 | OpenDesign | 官方网站 Cookie 或账户凭据 Control Key，均需个人工作区 ID | 个人 Go／Plus／Pro／Max 套餐的实际周期已用／剩余百分比、重置时间、独立 USD 钱包余额 | 通过 | Go 的 Cookie 查询及真实响应已核对；Control Key 认证请求及其他套餐尚未实测 |
 | Google Antigravity | 用户导入的 OAuth 凭据 | 按模型的剩余额度及重置时间 | 通过 | 尚未实测 |
 
 样本解析测试使用测试夹具，不等同于真实供应商账号验证。MiniMax API Key、GLM API Key、Kimi API Key 和 OpenAI API 的上述实际查询已通过真实接口验证。
 
-OpenAI 的组织费用接口返回组织级费用，不提供赠送额度余额或到期时间，不能将月度费用从赠送额度中直接相减。控制台会话方式使用未公开的 `GET https://api.openai.com/v1/dashboard/billing/credit_grants` 和指定组织 ID，显示 API 总可用余额与尚有效的各额度包。额度包可能包含不同来源，接口未明确来源时不标为赠送额度。会话可能过期，接口和字段可能变化；不要将会话令牌或 Cookie 发到聊天中。参见 [OpenAI 组织账单页面](https://platform.openai.com/settings/organization/billing/overview)、[API credits 说明](https://developers.openai.com/api/docs/guides/chatgpt-api-credits)与[组织费用 API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs)。
+OpenAI 的组织费用接口返回组织级费用，不提供赠送额度余额或到期时间，不能将月度费用从赠送额度中直接相减。控制台会话方式使用未公开的 `GET https://api.openai.com/v1/dashboard/billing/credit_grants` 和指定组织 ID，显示 API 总可用余额与尚有效的各额度包；卡片只展示开始时间最近的一个额度包，可用状态与趋势图也按同一个额度包判断。额度包可能包含不同来源，接口未明确来源时不标为赠送额度。会话可能过期，接口和字段可能变化；不要将会话令牌或 Cookie 发到聊天中。参见 [OpenAI 组织账单页面](https://platform.openai.com/settings/organization/billing/overview)、[API credits 说明](https://developers.openai.com/api/docs/guides/chatgpt-api-credits)与[组织费用 API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs)。
 
 ## MCP 搜索额度说明
 
 `web_search` 目前仅支持 GLM 与 MiniMax 的 API Key 账号。搜索开关由管理员逐账号启用，默认关闭；暂停账号不会被调用。GLM 使用官方 MCP 服务并在实时 `tools/list` 中发现 `web_search_prime`，传入 `search_query`；MiniMax 使用 `https://api.minimax.cn/v1/coding_plan/search`，传入 `q`。两者都消耗套餐搜索额度。
 
-GLM MCP 调用总池与 `search-prime` 已用次数可从额度信息中读取，但不存在独立的搜索总额。MiniMax 搜索与套餐额度共享；新旧套餐的实时 `remains` 均未提供独立搜索次数。GLM 只展示官方 MCP 总池，单项工具次数不进入新版额度清单与历史接口；MiniMax 显示“共享套餐额度，独立用量暂无数据”，不从总池或套餐余量推算搜索次数。quota MCP 工具只读采集缓存，不会触发刷新或搜索。
+GLM MCP 调用总池与 `search-prime` 已用次数可从额度信息中读取，但不存在独立的搜索总额。MiniMax 搜索与套餐额度共享；新旧套餐的实时 `remains` 均未提供独立搜索次数。GLM 只展示官方 MCP 总池，单项工具次数不进入新版额度清单与历史接口；MiniMax 不显示共享套餐额度的联网搜索行，也不从总池或套餐余量推算搜索次数。quota MCP 工具只读采集缓存，不会触发刷新或搜索。
 
 ## OpenCode
 
@@ -40,7 +40,7 @@ OpenCode 在本面板中指 `opencode.ai` 提供的 Go 订阅和 Console 预付�
 2. 从账号菜单进入 Account／账户设置，创建或复制 Go 使用的 API Key。普通工作空间 Keys 页面生成的密钥可能不具有 Go 订阅权限；以官方页面实际权限为准。
 3. 在本项目 `/admin` 添加渠道，选择“OpenCode → API Key”，填写别名和密钥，测试连接后保存。
 
-该方式通过 `GET https://opencode.ai/inference/go/v1/usage`，使用 `Authorization: Bearer <Go API Key>` 查询。返回的 `percent` 是已用百分比，`0.5` 代表 `0.5%`；面板分别展示 `短周期 5h`、`长周期 week`、`月度额度 month`，支持已用／剩余切换和独立重置时间。API Key 用量接口不返回预付费余额，不从模型的估算请求数推算调用额度。
+该方式通过 `GET https://opencode.ai/inference/go/v1/usage`，使用 `Authorization: Bearer <Go API Key>` 查询。返回的 `percent` 是已用百分比，`0.5` 代表 `0.5%`；面板分别展示 `短周期 5h`、`长周期 week`、`月周期 month`，支持已用／剩余切换和独立重置时间。API Key 用量接口不返回预付费余额，不从模型的估算请求数推算调用额度。
 
 **Cookie 方式（Console 工作空间）**
 
@@ -87,6 +87,8 @@ DeepSeek 当前按账户余额展示，不推断 Coding Plan 周期额度。余�
 GLM 的 MCP 调用次数来自官方控制台使用的未公开额度接口 `GET /api/monitor/usage/quota/limit`：`TIME_LIMIT` 行提供汇总额度字段，`usageDetails` 可保存在原始采集记录中；卡片、`/info.accounts` 和 MCP 统一只返回 `TIME_LIMIT` 总池。智谱没有公开该接口的字段文档；解析依据脱敏响应样本（[CodexBar issue #2522](https://github.com/steipete/CodexBar/issues/2522)），字段可能变化。单工具额度上限和剩余次数未返回时保持未知，不从总额度分摊。
 
 Kimi 的计数型响应中，`usage`（网页会话接口中的 `FEATURE_CODING.detail`）对应 7 天额度，`limits[].window` 的 `duration=300`、`timeUnit=TIME_UNIT_MINUTE` 对应 5 小时窗口；两个窗口分别读取自己的 `detail.resetTime`。接口保留原始额度数值和稳定指标 ID，页面与历史趋势展示已用百分比，不将额度整数标作调用次数。字段参照 [CodexBar Kimi 接口说明](https://github.com/steipete/CodexBar/blob/main/docs/kimi.md#api-details) 并已用本地配置的 API Key 账号核对。官方新旧会员可能具有不同周期，见 [Kimi 会员用量规则](https://www.kimi.com/en/help/membership/membership-update-rules)；本次验证范围为该账号返回的 `usage/limits` 结构，不代表纯比例版响应或所有会员类型已验证。
+
+Kimi 较新的比例型响应另在 `usages` 中给出各额度池的已用比例：`limit_5h`、`limit_7d` 与 `limit_month_total`，其中 `limit_month_total` 是 Code 与聊天等功能共用的月度总额度池，按 `月周期` 单独展示；`limit_month_code` 只是该池中 Code 的占比，不是独立额度，因此不单独成卡。比例池与计数型窗口描述同一额度时，以已用比例更高的一方为准，计数型窗口的重置时间与比例池相差超过两秒时视为不同周期，互不覆盖。
 
 ## 参考实现与文档
 

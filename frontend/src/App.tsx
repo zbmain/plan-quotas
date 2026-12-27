@@ -61,6 +61,7 @@ import {
   metricUnitLabel,
   metricWindowLabel,
   filterProviderMetrics,
+  keepLastGrant,
   kimiDisplayMetric,
   defaultHistoryMetricId,
 } from "./metric-display";
@@ -822,16 +823,25 @@ export function AccountCard({
   onRange: (v: string) => void;
 }) {
   const [metricId, setMetricId] = useState("");
-  const displayMetrics = filterProviderMetrics(
-    metrics || a.data?.metrics || [],
-    a.provider,
+  const displayMetrics = keepLastGrant(
+    filterProviderMetrics(metrics || a.data?.metrics || [], a.provider),
+  );
+  // 卡片与趋势图保留同一个额度包，避免趋势默认选中一张卡片上不显示的额度包。
+  const visibleGrants = new Set(
+    displayMetrics
+      .filter((metric) => metric.id.startsWith("openai-grant-"))
+      .map((metric) => metric.id),
   );
   const displayHistory = history
     ? {
         ...history,
         points: history.points.map((point) => ({
           ...point,
-          metrics: filterProviderMetrics(point.metrics, a.provider),
+          metrics: filterProviderMetrics(point.metrics, a.provider).filter(
+            (metric) =>
+              !metric.id.startsWith("openai-grant-") ||
+              visibleGrants.has(metric.id),
+          ),
         })),
       }
     : undefined;
@@ -1036,41 +1046,28 @@ export function AccountMetrics({
   provider?: string;
   displayMode?: QuotaDisplayMode;
 }) {
-  const displayMetrics = filterProviderMetrics(metrics, provider).map(
-    (metric) => kimiDisplayMetric(metric, provider),
-  );
+  const displayMetrics = keepLastGrant(
+    filterProviderMetrics(metrics, provider),
+  ).map((metric) => kimiDisplayMetric(metric, provider));
   if (provider === "kimi") {
     displayMetrics.sort((left, right) => {
       const cycleOrder = (metric: Metric) =>
-        metric.window === "5h" ? 0 : metric.window === "7d" ? 1 : 2;
+        metric.window === "5h"
+          ? 0
+          : metric.window === "7d"
+            ? 1
+            : metric.window === "month"
+              ? 2
+              : 3;
       return cycleOrder(left) - cycleOrder(right);
     });
   }
   const regular = displayMetrics.filter(
     (metric) => metricGroup(metric) !== "tool",
   );
-  let tools = displayMetrics.filter((metric) => metricGroup(metric) === "tool");
-  if (provider === "minimax") {
-    const sharedSearch = tools.filter((metric) => metric.tool === "web_search");
-    let emittedSearch = false;
-    tools = tools
-      .filter((metric) => {
-        if (metric.tool !== "web_search") return true;
-        if (emittedSearch) return false;
-        emittedSearch = true;
-        return true;
-      })
-      .map((metric) => {
-        if (metric.tool !== "web_search") return metric;
-        return {
-          ...metric,
-          window: Array.from(
-            new Set(sharedSearch.map((item) => item.window).filter(Boolean)),
-          ).join(" / "),
-          resets_at: null,
-        };
-      });
-  }
+  const tools = displayMetrics.filter(
+    (metric) => metricGroup(metric) === "tool",
+  );
   const toolDetails = tools.filter(
     (metric) =>
       metric.tool !== "web_search" &&

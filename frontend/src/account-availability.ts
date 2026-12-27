@@ -1,6 +1,7 @@
 import type { Account, Metric } from "./types";
 import {
   filterProviderMetrics,
+  keepLastGrant,
   kimiDisplayMetric,
   metricGroup,
 } from "./metric-display";
@@ -13,9 +14,12 @@ export function accountIsAvailable(
 ): boolean {
   if (!account.enabled || account.status !== "ok" || account.stale)
     return false;
-  const reported = filterProviderMetrics(
-    metrics ?? account.data?.metrics ?? [],
-    account.provider,
+  // 与卡片保持同一可见口径：只展示最后一个额度包时，可用状态也只依据它判断。
+  const reported = keepLastGrant(
+    filterProviderMetrics(
+      metrics ?? account.data?.metrics ?? [],
+      account.provider,
+    ),
   );
   const windows = reported
     .map((metric) => kimiDisplayMetric(metric, account.provider))

@@ -69,9 +69,54 @@ function kimiWindow(value: any): string | null {
     if (seconds % divisor === 0) return `${seconds / divisor}${suffix}`;
   return `${seconds}s`;
 }
+/** Interpret Kimi's ratio pools, which report the used fraction of each quota window. */
+function kimiRatioPool(value: any): {
+  percent: number;
+  resets_at: string | null;
+} | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const ratio = number(value.used_ratio);
+  if (ratio === null || ratio < 0) return null;
+  return {
+    percent: Math.min(ratio, 1) * 100,
+    resets_at: timestamp(value.reset_time),
+  };
+}
+/** Describe the quota window and label behind each upstream ratio pool. */
+const kimiRatioPools: Record<string, { window: string; label: string }> = {
+  limit_5h: { window: "5h", label: "5 小时用量" },
+  limit_7d: { window: "7d", label: "7 天用量" },
+  limit_month_total: { window: "month", label: "月周期" },
+};
+/** Derive the used percentage of a counted quota window without inventing a total. */
+function kimiUsedPercent(metric: StoredMetric): number | null {
+  if (metric.used_percent !== null) return metric.used_percent;
+  if (metric.used !== null && metric.limit !== null && metric.limit > 0)
+    return (metric.used / metric.limit) * 100;
+  if (
+    metric.limit !== null &&
+    metric.remaining !== null &&
+    metric.limit > 0 &&
+    metric.remaining >= 0 &&
+    metric.remaining <= metric.limit
+  )
+    return ((metric.limit - metric.remaining) / metric.limit) * 100;
+  return null;
+}
+/** Confirm that a counted window describes the same reset period as its ratio pool. */
+function kimiSameReset(left: string | null, right: string | null): boolean {
+  if (!left || !right) return false;
+  const difference = Math.abs(Date.parse(left) - Date.parse(right));
+  return Number.isFinite(difference) && difference <= 2000;
+}
 /** Retain Kimi metric IDs while ordering five-hour usage before its seven-day allowance. */
-function kimiMetrics(detail: Record<string, any>, limits: any): StoredMetric[] {
-  const metrics = [quota("coding", "7 天用量", detail, "7d")];
+function kimiMetrics(
+  detail: Record<string, any> | null,
+  limits: any,
+  pools?: any,
+): StoredMetric[] {
+  const metrics: StoredMetric[] = [];
+  if (detail) metrics.push(quota("coding", "7 天用量", detail, "7d"));
   if (Array.isArray(limits))
     for (const [index, row] of limits.entries()) {
       if (
@@ -94,11 +139,61 @@ function kimiMetrics(detail: Record<string, any>, limits: any): StoredMetric[] {
         ),
       );
     }
+  applyKimiPools(metrics, pools);
   return metrics.sort(
     (a, b) =>
-      (a.window === "5h" ? 0 : a.window === "7d" ? 1 : 2) -
-      (b.window === "5h" ? 0 : b.window === "7d" ? 1 : 2),
+      (a.window === "5h"
+        ? 0
+        : a.window === "7d"
+          ? 1
+          : a.window === "month"
+            ? 2
+            : 3) -
+      (b.window === "5h"
+        ? 0
+        : b.window === "7d"
+          ? 1
+          : b.window === "month"
+            ? 2
+            : 3),
   );
+}
+/** Merge Kimi's ratio pools into the counted limits without inventing a second window. */
+function applyKimiPools(metrics: StoredMetric[], pools: any): void {
+  if (!pools || typeof pools !== "object" || Array.isArray(pools)) return;
+  for (const [key, info] of Object.entries(kimiRatioPools)) {
+    const ratio = kimiRatioPool(pools[key]);
+    if (!ratio) continue;
+    const counted = metrics.find((row) => row.window === info.window);
+    // A counted reading only describes this pool when it shares the same reset period.
+    const same = counted
+      ? kimiSameReset(counted.resets_at, ratio.resets_at)
+      : false;
+    // The pool wins unless a counted reading from that period is more exhausted.
+    const percent = same && counted ? kimiUsedPercent(counted) : null;
+    if (percent !== null && percent > ratio.percent) continue;
+    const reading = {
+      unit: "%",
+      used: ratio.percent,
+      limit: 100,
+      remaining: Math.max(0, 100 - ratio.percent),
+      used_percent: ratio.percent,
+      resets_at: ratio.resets_at,
+    };
+    if (counted) {
+      // The pool describes this window as a percentage, so state it that way.
+      counted.unit = reading.unit;
+      counted.used = reading.used;
+      counted.limit = reading.limit;
+      counted.remaining = reading.remaining;
+      counted.used_percent = reading.used_percent;
+      counted.resets_at = reading.resets_at;
+      continue;
+    }
+    metrics.push(
+      metric({ id: key, label: info.label, window: info.window, ...reading }),
+    );
+  }
 }
 export class KimiAdapter implements Adapter {
   /** Query the Coding API for keys and the official billing service for browser sessions. */
@@ -135,16 +230,15 @@ export class KimiAdapter implements Adapter {
           },
         ),
       );
-      return [
-        usage(
-          {
-            source: "kimi_coding_api",
-            metrics: kimiMetrics(object(data.usage), data.limits),
-          },
-          now(),
-        ),
-        null,
-      ];
+      const metrics = kimiMetrics(
+        data.usage && typeof data.usage === "object"
+          ? object(data.usage)
+          : null,
+        data.limits,
+        data.usages,
+      );
+      if (!metrics.length) throw new AdapterError("invalid_response");
+      return [usage({ source: "kimi_coding_api", metrics }, now()), null];
     }
     const claims = jwtClaims(token);
     const headers = {

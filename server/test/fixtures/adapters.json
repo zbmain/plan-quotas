@@ -4119,7 +4119,7 @@
         },
         {
           "id": "opencode-monthly",
-          "label": "月度额度",
+          "label": "月周期",
           "kind": "quota",
           "unit": "%",
           "used": 120.0,
@@ -4218,7 +4218,7 @@
         },
         {
           "id": "opencode-monthly",
-          "label": "月度额度",
+          "label": "月周期",
           "kind": "quota",
           "unit": "%",
           "used": 10.0,
@@ -4329,7 +4329,7 @@
         },
         {
           "id": "opencode-monthly",
-          "label": "月度额度",
+          "label": "月周期",
           "kind": "quota",
           "unit": "%",
           "used": 10.0,
@@ -5237,7 +5237,7 @@
         },
         {
           "id": "opencode-monthly",
-          "label": "月度额度",
+          "label": "月周期",
           "kind": "quota",
           "unit": "%",
           "used": 10.0,
