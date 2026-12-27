@@ -39,6 +39,8 @@ docker compose down      # 移除容器，保留数据
 
 `.env.example` 列出了可用配置。`DATA_DIR=./data` 将数据保存在项目的 `data/` 目录；也可填写宿主机绝对路径。若未设置 `DATA_DIR`，Compose 使用 `plan_quotas_data` 命名卷。容器内固定挂载到 `/app/data`，同一数据目录只能由一个实例使用。
 
+`IMAGE` 指定容器镜像地址，默认 `plan-quotas:local`，由 `docker compose up -d --build` 本地构建。改为已发布镜像（如 `IMAGE=zbmaincn/plan-quotas:latest`）后，用 `docker compose pull && docker compose up -d` 拉取运行，不再需要本地构建。镜像按 `linux/amd64`、`linux/arm64` 两个平台发布。
+
 数据目录包含账号配置、加密凭据、接口 Token、加密主密钥 `master.key` 和用量历史。**备份和迁移时请先停止服务，完整保存整个数据目录，包括 `master.key` 和隐藏文件**；缺少主密钥将无法恢复加密凭据。自定义项目内数据目录时，应同时将其加入 `.gitignore` 和 `.dockerignore`。
 
 旧部署若使用 `CONFIG_DIR`，请先停止服务，将其值转移到 `.env` 中的 `DATA_DIR`，再删除 `CONFIG_DIR`。旧部署未设置 `CONFIG_DIR` 时，原数据位于 `plan_quotas_data` 命名卷，可设置 `DATA_DIR=plan_quotas_data` 继续使用。切换到其他目录前需先迁移完整数据，切换配置本身不会复制数据。

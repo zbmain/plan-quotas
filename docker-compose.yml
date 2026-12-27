@@ -3,7 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: plan-quotas:local
+    # 默认使用本地构建镜像；可在 .env 中用 IMAGE 指向自己的镜像仓库。
+    image: ${IMAGE:-plan-quotas:local}
     container_name: plan-quotas
     restart: unless-stopped
     init: true
