@@ -358,7 +358,7 @@
         }
       ]
     },
-    "help": "支持个人 Go / Plus / Pro / Max 套餐。请从已登录的官方 Vela 配置中手动取得 Control Key，或从本人已登录 Cloud 控制台的账单请求中复制 Cookie，并确认填写个人工作区 ID。模型 API Key 不能查询套餐额度；网页登录令牌不能替代 Control Key。不会自动读取本机认证文件，凭据失效后请重新登录官方账户并更新。",
+    "help": "支持个人 Go / Plus / Pro / Max / Ultra 套餐。请从已登录的官方 Vela 配置中手动取得 Control Key，或从本人已登录 Cloud 控制台的账单请求中复制 Cookie，并确认填写个人工作区 ID。模型 API Key 不能查询套餐额度；网页登录令牌不能替代 Control Key。不会自动读取本机认证文件，凭据失效后请重新登录官方账户并更新。",
     "docs_url": "https://open-design.ai/zh/help/billing/"
   },
   {

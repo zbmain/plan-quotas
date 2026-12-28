@@ -20,6 +20,8 @@ const tiers: Record<string, string> = {
   plus: "Plus",
   pro: "Pro",
   max: "Max",
+  // 官方控制台把该档位称为 “Ultra $400”；面板卡片按约定显示为 “OpenDesign Ultra”，不带价格。
+  ultra_400: "Ultra",
 };
 
 /** Parse only bounded decimal strings, avoiding any Number conversion before division. */

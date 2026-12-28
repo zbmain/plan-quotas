@@ -17,7 +17,7 @@
 | Claude | OAuth 凭据或会话 Cookie | 会话、周额度及接口提供的专项窗口 | 通过 | 尚未实测 |
 | Cursor | 控制台 Cookie／会话凭据 | 套餐消费、额外消费、账单周期 | 通过 | 尚未实测 |
 | OpenCode | Go API Key；Console Cookie＋工作空间 ID | Go 订阅的短周期 5h、长周期 week、月周期 month；Cookie 方式另可读取预付费 USD 余额 | 通过 | 尚未使用真实凭据核验 |
-| OpenDesign | 官方网站 Cookie 或账户凭据 Control Key，均需个人工作区 ID | 个人 Go／Plus／Pro／Max 套餐的实际周期已用／剩余百分比、重置时间、独立 USD 钱包余额 | 通过 | Go 的 Cookie 查询及真实响应已核对；Control Key 认证请求及其他套餐尚未实测 |
+| OpenDesign | 官方网站 Cookie 或账户凭据 Control Key，均需个人工作区 ID | 个人 Go／Plus／Pro／Max／Ultra 套餐的实际周期已用／剩余百分比、重置时间、独立 USD 钱包余额 | 通过 | Go 的 Cookie 查询及真实响应已核对；Ultra 的 Cookie 查询已用真实账号核对；Control Key 认证请求及其他套餐尚未实测 |
 | Google Antigravity | 用户导入的 OAuth 凭据 | 按模型的剩余额度及重置时间 | 通过 | 尚未实测 |
 
 样本解析测试使用测试夹具，不等同于真实供应商账号验证。MiniMax API Key、GLM API Key、Kimi API Key 和 OpenAI API 的上述实际查询已通过真实接口验证。
@@ -54,7 +54,7 @@ Cookie 方式读取同一工作空间的 Go 额度，并在接口支持时另列
 
 ## OpenDesign
 
-支持 [OpenDesign 个人 Go／Plus／Pro／Max 套餐](https://open-design.ai/zh/help/billing/)。本次不支持团队工作区；请为需要查看的个人工作区单独添加账号。
+支持 [OpenDesign 个人 Go／Plus／Pro／Max／Ultra 套餐](https://open-design.ai/zh/help/billing/)。本次不支持团队工作区；请为需要查看的个人工作区单独添加账号。
 
 1. 登录 [OpenDesign Cloud 控制台](https://open-design.ai/cloud/dashboard)，确认个人套餐和当前工作区。控制台网址中的 `workspaceId` 即工作区 ID，也可以从本人账单请求路径 `/api/v1/workspaces/<workspace_id>/billing/…` 核对；不要填写用户、成员或模型 ID。
 2. **Cookie 方式：**打开浏览器开发者工具的 Network／网络面板，在“套餐与余额”页面找到 `amr-api.open-design.ai` 的 `billing/snapshot` 或 `billing/funding-check` 请求，复制请求头 **Cookie 的值**。不要复制响应中的 `Set-Cookie`，也不要将网页登录令牌当作 Control Key。HttpOnly 认证 Cookie 需要从请求头取得，不能用 `document.cookie` 完整读取。
@@ -67,7 +67,7 @@ Cookie 方式读取同一工作空间的 Go 额度，并在接口支持时另列
 
 已通过合成样本及错误处理测试，并于 2026-11-07 使用用户授权的官方网页登录会话，读取指定 `personal` 工作区的真实 Go 额度。适配器解析的 `5h`／`week` 剩余比例、重置时间和 USD 余额均与控制台账单快照一致。个人工作区也可能采用 `shared` 计费并允许协作，不能仅凭页面的“团队共享”提示或 `billingMode: shared` 将其判为团队套餐。
 
-Cookie 适配器已使用真实 Go 账号完成服务端 HTTP 查询；**Control Key 的独立请求认证仍未实测，Plus／Pro／Max 尚未使用真实账号核对**。网页登录令牌不能代替 Control Key，不应把会话测试记作 Control Key 验证通过。管理员明确添加账号后，凭据只保存在加密数据文件中。此前模型 Key 的模型列表查询成功只证明模型凭据可用，不能视为套餐额度验证通过。
+Cookie 适配器已使用真实 Go 账号完成服务端 HTTP 查询；**Control Key 的独立请求认证仍未实测，Plus／Pro／Max 尚未使用真实账号核对**。2026-12-28 通过官方控制台的登录会话核对了 `tier: ultra_400` 工作区的 `billing/funding-check` 真实响应：仅返回 604,800 秒的 7 天窗口，`workspaceType` 字段缺席，`billingMode` 为 `shared`。官方控制台把该套餐显示为 “Ultra $400”，面板卡片显示为 “OpenDesign Ultra”，不带价格。同日已使用管理员自行添加的真实 Ultra 账号，经服务端 Cookie 适配器完成采集：返回 7 天窗口与 USD 余额，与 `funding-check` 响应一致。网页登录令牌不能代替 Control Key，不应把会话测试记作 Control Key 验证通过。管理员明确添加账号后，凭据只保存在加密数据文件中。此前模型 Key 的模型列表查询成功只证明模型凭据可用，不能视为套餐额度验证通过。
 
 ## 获取方式提示
 
